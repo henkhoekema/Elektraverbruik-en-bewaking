@@ -1,0 +1,205 @@
+  - id: elektriciteit_controle_afwijkend_verbruik
+    alias: Elektriciteit - Controle afwijkend verbruik
+    description: >
+      Controleert dagelijks of het elektriciteitsverbruik
+      boven de alarmdrempel van 125% ligt.
+      initial_state: true
+    triggers:
+      - trigger: time
+        at: "00:04:00"
+    conditions:
+      - condition: numeric_state
+        entity_id: input_number.elektriciteit_geldige_dagen
+        above: 6
+      - condition: template
+        value_template: >
+          {{ is_number(state_attr('sensor.elektriciteit_dagverbruik', 'last_period'))
+            and is_number(states('sensor.elektriciteit_alarmdrempel')) }}
+    actions:
+      - variables:
+          dagverbruik: >
+            {{ state_attr('sensor.elektriciteit_dagverbruik', 'last_period') | float(0) }}
+          alarmdrempel: >
+            {{ states('sensor.elektriciteit_alarmdrempel') | float(0) }}
+      - choose:
+          # Verbruik boven de alarmdrempel
+          - conditions:
+              - condition: template
+                value_template: >
+                  {{ dagverbruik > alarmdrempel }}
+            sequence:
+              # Bij de derde opeenvolgende afwijkende dag melden
+              - if:
+                  - condition: numeric_state
+                    entity_id: counter.elektriciteit_boven_alarmdrempel_dagen
+                    above: 1
+                    below: 3
+                then:
+                  - action: counter.increment
+                    target:
+                      entity_id: counter.elektriciteit_boven_alarmdrempel_dagen
+                  - action: notify.henk
+                    data:
+                      title: "Afwijkend elektriciteitsverbruik"
+                      message: >
+                        Het elektriciteitsverbruik ligt inmiddels
+                        drie opeenvolgende dagen boven de alarmdrempel.
+                        Gisteren: {{ dagverbruik | round(2) }} kWh.
+                        Alarmdrempel: {{ alarmdrempel | round(2) }} kWh.
+                else:
+                  - action: counter.increment
+                    target:
+                      entity_id: counter.elektriciteit_boven_alarmdrempel_dagen
+          # Verbruik binnen de normale grenzen
+          - conditions:
+              - condition: template
+                value_template: >
+                  {{ dagverbruik <= alarmdrempel }}
+            sequence:
+              - action: counter.reset
+                target:
+                  entity_id: counter.elektriciteit_boven_alarmdrempel_dagen
+    trace:
+      stored_traces: 10
+    mode: single
+
+
+      - id: elektriciteit_dagwaarden_bijwerken
+    alias: Elektriciteit - Dagwaarden bijwerken
+    description: >
+      Schuift dagelijks de zeven dagwaarden door
+      en slaat het laatst gemeten dagverbruik op.
+      initial_state: true
+    triggers:
+      - trigger: time
+        at: "00:05:00"
+    conditions:
+      - condition: template
+        value_template: >
+          {{ is_number(state_attr('sensor.elektriciteit_dagverbruik', 'last_period')) }}
+    actions:
+      - variables:
+          dagverbruik: >
+            {{ state_attr('sensor.elektriciteit_dagverbruik', 'last_period') | float(0) }}
+      # Dagwaarden doorschuiven
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.elektriciteit_7
+        data:
+          value: "{{ states('input_number.elektriciteit_6') | float(0) }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.elektriciteit_6
+        data:
+          value: "{{ states('input_number.elektriciteit_5') | float(0) }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.elektriciteit_5
+        data:
+          value: "{{ states('input_number.elektriciteit_4') | float(0) }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.elektriciteit_4
+        data:
+          value: "{{ states('input_number.elektriciteit_3') | float(0) }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.elektriciteit_3
+        data:
+          value: "{{ states('input_number.elektriciteit_2') | float(0) }}"
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.elektriciteit_2
+        data:
+          value: "{{ states('input_number.elektriciteit_1') | float(0) }}"
+      # Nieuwste dagwaarde opslaan
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.elektriciteit_1
+        data:
+          value: "{{ dagverbruik }}"
+      # Geldige dagen verhogen tot maximaal 7
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.elektriciteit_geldige_dagen
+        data:
+          value: >
+            {{ [states('input_number.elektriciteit_geldige_dagen') | int(0) + 1, 7] | min }}
+    trace:
+      stored_traces: 10
+    mode: single
+
+    
+  - id: elektriciteit_google_sheets_registratie
+    alias: Elektriciteit - Google Sheets registratie
+    description: >
+      Registreert dagelijks het elektriciteitsverbruik
+      in Google Sheets en voorkomt dubbele registraties.
+    initial_state: false
+    triggers:
+      - trigger: time
+        at: "06:20:00"
+        id: normaal
+      - trigger: time
+        at: "06:30:00"
+        id: controle_1
+      - trigger: time
+        at: "06:40:00"
+        id: controle_2
+    conditions:
+      # Alleen registreren wanneer gisteren nog niet is verwerkt
+      - condition: template
+        value_template: >
+          {{ states('input_datetime.elektriciteit_laatste_sheet_registratie')
+            != (now() - timedelta(days=1)).strftime('%Y-%m-%d') }}
+      # Controle op beschikbare meetwaarden
+      - condition: template
+        value_template: >
+          {{ is_number(state_attr('sensor.elektriciteit_dagverbruik', 'last_period'))
+            and is_number(states('sensor.elektriciteit_7_dagen_gemiddelde'))
+            and is_number(states('sensor.elektriciteit_maandgemiddelde'))
+            and is_number(states('sensor.elektriciteit_alarmdrempel')) }}
+    actions:
+      - variables:
+          datum: >
+            {{ (now() - timedelta(days=1)).strftime('%Y-%m-%d') }}
+          dag: >
+            {% set dagen = [
+              'zondag', 'maandag', 'dinsdag',
+              'woensdag', 'donderdag', 'vrijdag', 'zaterdag'
+            ] %}
+            {{ dagen[(now() - timedelta(days=1)).strftime('%w') | int] }}
+          dagverbruik: >
+            {{ state_attr('sensor.elektriciteit_dagverbruik', 'last_period') | float(0) | round(2) }}
+          weekgemiddelde: >
+            {{ states('sensor.elektriciteit_7_dagen_gemiddelde') | float(0) | round(2) }}
+          maandgemiddelde: >
+            {{ states('sensor.elektriciteit_maandgemiddelde') | float(0) | round(2) }}
+          alarmdrempel: >
+            {{ states('sensor.elektriciteit_alarmdrempel') | float(0) | round(2) }}
+          teller: >
+            {{ states('counter.elektriciteit_boven_alarmdrempel_dagen') | int(0) }}
+          registratie_id: >
+            elektriciteit-{{ datum }}
+      # Registratie toevoegen aan Google Sheets
+      - action: google_sheets.append_sheet
+        data:
+          config_entry: "012345678901234567890123456"  #<<<--- Vul hier je eigen config_entry in.
+          worksheet: "Elektriciteitsverbruik"
+          add_created_column: false
+          data:
+            - "{{ datum }}"
+            - "{{ dag }}"
+            - "{{ dagverbruik }}"
+            - "{{ weekgemiddelde }}"
+            - "{{ maandgemiddelde }}"
+            - "{{ alarmdrempel }}"
+            - "{{ teller }}"
+            - "{{ registratie_id }}"
+      # Datum pas bijwerken nadat de registratie is uitgevoerd
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.elektriciteit_laatste_sheet_registratie
+        data:
+          date: "{{ datum }}"
+    mode: single

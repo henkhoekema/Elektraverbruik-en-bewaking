@@ -1,0 +1,167 @@
+type: vertical-stack
+cards:
+  - type: markdown
+    content: >
+      # ⚡ Elektraverbruik bewaking
+
+      Dagelijkse controle van het elektriciteitsverbruik
+
+
+      Met als doel:
+
+      Het monitoren van elektriciteitsverbruik om afwijkingen vroegtijdig te
+      signaleren, zodat mogelijke oorzaken zoals verhoogd energieverbruik, een
+      defect apparaat, een storing in de elektrische installatie of onnodig
+      sluipverbruik tijdig onderzocht kunnen worden.
+  - type: grid
+    columns: 2
+    square: false
+    cards:
+      - type: tile
+        entity: sensor.elektriciteit_dagverbruik
+        name: Vandaag
+        icon: mdi:flash
+        color: amber
+        tap_action:
+          action: none
+      - type: tile
+        entity: sensor.elektriciteit_maandverbruik
+        name: Deze maand
+        icon: mdi:calendar-month
+        color: blue
+        tap_action:
+          action: none
+      - type: tile
+        entity: sensor.elektriciteit_7_dagen_gemiddelde
+        name: Weekgemiddelde
+        icon: mdi:chart-line
+        color: green
+        tap_action:
+          action: none
+      - type: tile
+        entity: sensor.elektriciteit_maandgemiddelde
+        name: Maandgemiddelde
+        icon: mdi:calendar-range
+        color: green
+        tap_action:
+          action: none
+  - type: entities
+    title: Afwijkingsbewaking
+    show_header_toggle: false
+    entities:
+      - type: custom:template-entity-row
+        entity: sensor.elektriciteit_alarmdrempel
+        name: Alarmdrempel (125%)
+        icon: mdi:alert-decagram
+        state: '{{ states(''sensor.elektriciteit_alarmdrempel'') }} kWh'
+        tap_action:
+          action: none
+      - type: custom:template-entity-row
+        entity: counter.elektriciteit_boven_alarmdrempel_dagen
+        name: Opeenvolgende afwijkende dagen
+        icon: mdi:counter
+        tap_action:
+          action: none
+        state: '{{ states(''counter.elektriciteit_boven_alarmdrempel_dagen'') }}'
+      - type: custom:template-entity-row
+        entity: input_number.elektriciteit_geldige_dagen
+        name: Geldige meetdagen
+        icon: mdi:calendar-check
+        state: '{{ states(''input_number.elektriciteit_geldige_dagen'') }}'
+        tap_action:
+          action: none
+  - type: history-graph
+    title: Elektriciteitsverbruik – afgelopen 7 dagen
+    hours_to_show: 168
+    refresh_interval: 60
+    entities:
+      - entity: sensor.elektriciteit_dagverbruik
+        name: Dagverbruik
+        tap_action:
+          action: none
+      - entity: sensor.elektriciteit_7_dagen_gemiddelde
+        name: Weekgemiddelde
+        tap_action:
+          action: none
+      - entity: sensor.elektriciteit_alarmdrempel
+        name: Alarmdrempel
+        tap_action:
+          action: none
+  - type: entities
+    title: HomeWizard P1-meter
+    show_header_toggle: false
+    entities:
+      - type: custom:template-entity-row
+        entity: sensor.p1_meter_5c2faf065e82_total_power_import_t1
+        name: Afname daltarief (T1)
+        icon: mdi:transmission-tower
+        state: '{{ states(''sensor.p1_meter_5c2faf065e82_total_power_import_t1'') }} kWh'
+        tap_action:
+          action: none
+      - type: custom:template-entity-row
+        entity: sensor.p1_meter_5c2faf065e82_total_power_import_t2
+        name: Afname normaaltarief (T2)
+        icon: mdi:transmission-tower
+        state: '{{ states(''sensor.p1_meter_5c2faf065e82_total_power_import_t2'') }} kWh'
+        tap_action:
+          action: none
+      - type: custom:template-entity-row
+        entity: sensor.elektriciteit_totaal_verbruik
+        name: Totale elektriciteitsafname
+        icon: mdi:lightning-bolt
+        state: '{{ states(''sensor.elektriciteit_totaal_verbruik'') }} kWh'
+        tap_action:
+          action: none
+  - type: entities
+    title: Dagelijkse meetwaarden
+    show_header_toggle: false
+    entities:
+      - type: custom:template-entity-row
+        entity: input_number.elektriciteit_1
+        name: Gisteren
+        icon: mdi:calendar-today
+        state: '{{ states(''input_number.elektriciteit_1'') }} kWh'
+        tap_action:
+          action: none
+      - type: custom:template-entity-row
+        entity: input_number.elektriciteit_2
+        name: Eergisteren
+        icon: mdi:calendar
+        state: '{{ states(''input_number.elektriciteit_2'') }} kWh'
+        tap_action:
+          action: none
+      - type: custom:template-entity-row
+        entity: input_number.elektriciteit_3
+        name: 3 dagen geleden
+        icon: mdi:calendar
+        state: '{{ states(''input_number.elektriciteit_3'') }} kWh'
+        tap_action:
+          action: none
+      - type: custom:template-entity-row
+        entity: input_number.elektriciteit_4
+        name: 4 dagen geleden
+        icon: mdi:calendar
+        state: '{{ states(''input_number.elektriciteit_4'') }} kWh'
+        tap_action:
+          action: none
+      - type: custom:template-entity-row
+        entity: input_number.elektriciteit_5
+        name: 5 dagen geleden
+        icon: mdi:calendar
+        state: '{{ states(''input_number.elektriciteit_5'') }} kWh'
+        tap_action:
+          action: none
+      - type: custom:template-entity-row
+        entity: input_number.elektriciteit_6
+        name: 6 dagen geleden
+        icon: mdi:calendar
+        state: '{{ states(''input_number.elektriciteit_6'') }} kWh'
+        tap_action:
+          action: none
+      - type: custom:template-entity-row
+        entity: input_number.elektriciteit_7
+        name: 7 dagen geleden
+        icon: mdi:calendar
+        state: '{{ states(''input_number.elektriciteit_7'') }} kWh'
+        tap_action:
+          action: none

@@ -1,0 +1,77 @@
+# Totale elektriciteitsafname
+# Dit is onze basis. De twee cumulatieve meterstanden van HomeWizard worden bij elkaar opgeteld.
+  - sensor:
+      - name: "Elektriciteit totaal verbruik"
+        unique_id: elektriciteit_totaal_verbruik
+        unit_of_measurement: "kWh"
+        device_class: energy
+        state_class: total_increasing
+        availability: >
+          {{
+            is_number(states('sensor.p1_meter_5c2faf065e82_total_power_import_t1'))
+            and
+            is_number(states('sensor.p1_meter_5c2faf065e82_total_power_import_t2'))
+          }}
+        state: >
+          {{
+            (
+              states('sensor.p1_meter_5c2faf065e82_total_power_import_t1') | float
+              +
+              states('sensor.p1_meter_5c2faf065e82_total_power_import_t2') | float
+            ) | round(3)
+          }}
+
+
+# Voortschrijdend gemiddelde over zeven dagen
+  - sensor:
+      - name: "Elektriciteit 7 dagen gemiddelde"
+        unique_id: elektriciteit_7_dagen_gemiddelde
+        unit_of_measurement: "kWh"
+        device_class: energy
+        state: >
+          {% set dagen = [
+            states('input_number.elektriciteit_1') | float(0),
+            states('input_number.elektriciteit_2') | float(0),
+            states('input_number.elektriciteit_3') | float(0),
+            states('input_number.elektriciteit_4') | float(0),
+            states('input_number.elektriciteit_5') | float(0),
+            states('input_number.elektriciteit_6') | float(0),
+            states('input_number.elektriciteit_7') | float(0)
+          ] %}
+          {% set aantal = states('input_number.elektriciteit_geldige_dagen') | int(0) %}
+          {% if aantal > 0 %}
+            {{ (dagen | sum / aantal) | round(2) }}
+          {% else %}
+            0
+          {% endif %}
+
+
+# Alarmdrempel
+# De alarmdrempel wordt berekemd met het 7-daags gemiddelde plus 25%.
+  - sensor:
+      - name: "Elektriciteit alarmdrempel"
+        unique_id: elektriciteit_alarmdrempel
+        unit_of_measurement: "kWh"
+        device_class: energy
+        state: >
+          {{
+            (
+              states('sensor.elektriciteit_7_dagen_gemiddelde') | float(0)
+              * 1.25
+            ) | round(2)
+          }}
+
+
+# Gemiddeld dagelijks verbruik van de maand
+# Voor het maandgemiddelde gebruiken we het totale verbruik van de lopende maand en delen we dat door het aantal verstreken kalenderdagen.
+# Dit geeft een gemiddelde in kWh per kalenderdag.
+  - sensor:
+      - name: "Elektriciteit maandgemiddelde"
+        unique_id: elektriciteit_maandgemiddelde
+        unit_of_measurement: "kWh"
+        device_class: energy
+        state_class: measurement
+        state: >
+          {% set verbruik = states('sensor.elektriciteit_maandverbruik') | float(0) %}
+          {% set dag = now().day %}
+          {{ (verbruik / dag) | round(2) if dag > 0 else 0 }}
